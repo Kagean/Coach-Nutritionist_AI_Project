@@ -1,0 +1,12 @@
+# Sanal Ortam
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Gizli Anahtarlar
+.env
+
+# Yerel Veritabanı (İsteğe bağlı, ancak temiz bir repo için genelde yüklenmez.
+# Hoca projeyi klonlayınca database_manager.py'ı kendi çalıştırsın)
+sports_nutrition.db
