@@ -8,7 +8,7 @@ from models import DailyMealPlan
 import json
 from tools import query_supplement_db, calculate_tdee
 
-# .env dosyasındaki API anahtarlarını yükle
+# Load API keys from .env file
 load_dotenv()
 
 
@@ -32,7 +32,7 @@ llm = ChatGoogleGenerativeAI(
 )
 
 
-# ---- AJAN DÜĞÜMLERİ (NODES) ----
+# ---- AGENT NODES ----
 
 def init_node(state: AgentState):
     """Akışı paralel olarak ikiye bölmek için başlangıç noktası (Fan-out)."""
@@ -44,47 +44,49 @@ def researcher_node(state: AgentState):
     prompt = read_prompt("bio_researcher.md")
     user_req_lower = state['user_request'].lower()
 
-    # 1. Gelişmiş Anahtar Kelime Taraması (Birden fazla takviye bulabilir)
-    # Veritabanındaki takviyeler ve kullanıcının yazabileceği olası kelimeler
+    # 1. Advanced Keyword Scanning (Can identify multiple supplements)
+    # Database supplements and possible keywords the user might use
     keywords_map = {
-        "Kreatin Monohidrat": ["kreatin", "creatine", "güç", "atp", "yükleme"],
-        "Kafein": ["kafein", "caffeine", "kahve", "enerji", "pre-workout"],
-        "Beta-Alanin": ["alanin", "beta", "karıncalanma"],
-        "Whey Protein Tozu (İzole/Konsantre)": ["whey", "protein tozu", "izole"],
-        "Kazein Protein": ["kazein", "casein", "gece proteini"],
-        "L-Sitrülin (Citrulline)": ["sitrülin", "citrulline", "pump", "damar"],
-        "Omega-3 (Balık Yağı)": ["omega", "balık yağı", "eklem"],
-        "ZMA": ["zma", "çinko", "uyku", "testosteron"],
-        "BCAA": ["bcaa", "amino asit", "kas yıkımı"],
-        "L-Karnitin (L-Carnitine)": ["karnitin", "carnitine", "yağ yakımı", "definisyon", "termo"],
-        "L-Glutamin": ["glutamin", "glutamine", "bağışıklık", "bağırsak"],
-        "L-Arjinin (Arginine)": ["arjinin", "arginine", "damar genişlemesi"],
-        "Taurin": ["taurin", "taurine", "kramp"],
-        "Mass Gainer (Karbonhidrat Tozu)": ["gainer", "kilo aldırıcı", "karbonhidrat tozu", "hacim"],
-        "Magnezyum": ["magnezyum", "magnesium", "kasılması"],
-        "Multivitamin": ["multivitamin", "vitamin", "bağışıklık"],
-        "Kollajen (Collagen) Peptitler": ["kollajen", "collagen", "eklem", "tendon", "hyaluronik"],
-        "Hoca Onaylı Süper Toz": ["süper toz", "hoca onaylı"]
+        "Kreatin Monohidrat": ["kreatin", "creatine", "güç", "atp", "yükleme", "power", "strength", "loading"],
+        "Kafein": ["kafein", "caffeine", "kahve", "enerji", "pre-workout", "energy", "focus", "tired"],
+        "Beta-Alanin": ["alanin", "beta", "karıncalanma", "endurance", "tingling"],
+        "Whey Protein Tozu (İzole/Konsantre)": ["whey", "protein tozu", "izole", "protein", "muscle", "recovery"],
+        "Kazein Protein": ["kazein", "casein", "gece proteini", "night", "slow release"],
+        "L-Sitrülin (Citrulline)": ["sitrülin", "citrulline", "pump", "damar", "veins", "blood flow"],
+        "Omega-3 (Balık Yağı)": ["omega", "balık yağı", "eklem", "fish oil", "joints"],
+        "ZMA": ["zma", "çinko", "uyku", "testosteron", "sleep", "zinc", "magnesium"],
+        "BCAA": ["bcaa", "amino asit", "kas yıkımı", "muscle breakdown"],
+        "L-Karnitin (L-Carnitine)": ["karnitin", "carnitine", "yağ yakımı", "definisyon", "termo", "fat loss",
+                                     "weight loss", "shred"],
+        "L-Glutamin": ["glutamin", "glutamine", "bağışıklık", "bağırsak", "immunity", "gut"],
+        "L-Arjinin (Arginine)": ["arjinin", "arginine", "damar genişlemesi", "vasodilation"],
+        "Taurin": ["taurin", "taurine", "kramp", "cramp"],
+        "Mass Gainer (Karbonhidrat Tozu)": ["gainer", "kilo aldırıcı", "karbonhidrat tozu", "hacim", "weight gain",
+                                            "mass", "bulking"],
+        "Magnezyum": ["magnezyum", "magnesium", "kasılması", "muscle contraction"],
+        "Multivitamin": ["multivitamin", "vitamin", "bağışıklık", "health", "wellness"],
+        "Kollajen (Collagen) Peptitler": ["kollajen", "collagen", "eklem", "tendon", "hyaluronik", "skin", "joints"],
+        "Hoca Onaylı Süper Toz": ["süper toz", "hoca onaylı", "super powder", "presentation", "teacher approved"]
     }
 
     target_supplements = []
 
-    # Kullanıcının cümlesinde hangi takviyeler geçiyor kontrol et
+    # Check which supplements are mentioned in the user's request
     for db_name, search_words in keywords_map.items():
         if any(word in user_req_lower for word in search_words):
             target_supplements.append(db_name)
 
-    # Akıllı Varsayılan (Fallback) Mekanizması
-    # Eğer kullanıcı spesifik bir toz söylemediyse ama "kas/bulk" dediyse temel bir paket öner
+    # Smart Fallback Mechanism
+    # If the user didn't specify a powder but mentioned "muscle/bulk", suggest a base pack
     if not target_supplements:
-        if "kas" in user_req_lower or "hacim" in user_req_lower or "bulk" in user_req_lower:
-            target_supplements = ["Kreatin Monohidrat", "Whey Protein Tozu"]
-        elif "uyku" in user_req_lower or "yorgunluk" in user_req_lower:
-            target_supplements = ["ZMA", "Omega-3"]
+        if any(word in user_req_lower for word in ["kas", "hacim", "bulk", "muscle", "mass"]):
+            target_supplements = ["Kreatin Monohidrat", "Whey Protein Tozu (İzole/Konsantre)"]
+        elif any(word in user_req_lower for word in ["uyku", "yorgunluk", "sleep", "tired", "fatigue"]):
+            target_supplements = ["ZMA", "Omega-3 (Balık Yağı)"]
         else:
-            target_supplements = ["Whey Protein Tozu"]  # En risksiz varsayılan
+            target_supplements = ["Whey Protein Tozu (İzole/Konsantre)"]  # En risksiz varsayılan
 
-    # 2. Bulunan TÜM takviyeleri veritabanından çek ve metin olarak birleştir
+    # 2. Retrieve all found supplements from the database and combine as text
     db_results_text = ""
     for supp in target_supplements:
         res = query_supplement_db(supp)
@@ -96,7 +98,7 @@ def researcher_node(state: AgentState):
                 f"  Yan Etkiler: {res['side_effects']}\n\n"
             )
 
-    # 3. Veritabanından gelen çoklu bilgileri LLM'e bağlam olarak veriyoruz
+    # 3. Provide multi-data as context to the LLM
     system_instructions = (
         f"{prompt}\n\n"
         f"GÜVENİLİR VERİTABANI VERİLERİ:\n"
@@ -116,7 +118,7 @@ def planner_node(state: AgentState):
     prompt = read_prompt("safety_critic.md")
     bio = state["user_biometrics"]
 
-    # 1. Aracı çalıştırıp net kalori bütçesini buluyoruz (Deterministik Katman)
+    # 1. Execute tool to find net calorie budget (Deterministic Layer)
     exact_calories = calculate_tdee(
         height=bio["height"],
         weight=bio["weight"],
@@ -126,7 +128,7 @@ def planner_node(state: AgentState):
         goal=bio["goal"]
     )
 
-    # 2. LLM'e bu kaloriyi bir kelepçe gibi takıyoruz
+    # 2. Impose this calorie count on the LLM as a constraint
     system_instructions = (
         f"{prompt}\n\n"
         f"KATI PARS GÜVENLİK KURALI:\n"
@@ -146,7 +148,7 @@ def planner_node(state: AgentState):
     except Exception as e:
         return {"errors": [f"Pydantic Doğrulama Hatası: {str(e)}"]}
 
-# ---- GRAF AKIŞINI KURMA (PARALEL MİMARİ) ----
+# ---- SETUP GRAPH FLOW (PARALLEL ARCHITECTURE) ----
 
 workflow = StateGraph(AgentState)
 
@@ -159,7 +161,7 @@ workflow.add_edge("planner", END)
 
 app = workflow.compile()
 
-# ---- ÇALIŞTIRMA VE EKRANA YAZDIRMA ----
+# ---- RUN AND PRINT ----
 if __name__ == "__main__":
     inputs = {
         "user_request": "Kas kütlemi artırmak istiyorum, bana veritabanındaki takviyelerle uyumlu bir beslenme planı çıkar.",
@@ -169,7 +171,7 @@ if __name__ == "__main__":
             "age": 24,
             "gender": "male", #male, female
             "activity_level": "light",  # sedentary: Spor yapmayan, light: Haftada 1-3 gün hafif spor, moderate: Haftada 3-5 gün orta yoğunlukta spor, active: Günde 2 kez ağır antrenman, dövüş sporları, ağır işler, very_active: Haftada 6-7 gün ağır spor,
-            "goal": "cut"   # bulk: Temiz kas kütlesi için kalori fazlası, cut: Yağ yakımı için kalori açığı
+            "goal": "bulk"   # bulk: Temiz kas kütlesi için kalori fazlası, cut: Yağ yakımı için kalori açığı
         }
     }
 

@@ -30,8 +30,14 @@ The system avoids the common LLM pitfalls of "stochastic hallucination" and unsa
 
    ```bash
    python database_manager.py
-   Run the multi-agent system:
 
 4. Run the multi-agent system:
    ```bash
-   python main.py
+   4. Configure your API key:
+   Create a `.env` file in the root directory, get your API key from [Google AI Studio](https://aistudio.google.com/), and add it:
+   GOOGLE_API_KEY="YOUR_API_KEY"
+   
+5. Run the multi-agent system: 
+   ```bash
+   python main.py 
+   (At the bottom of the main file, in the RUN AND PRINT section, you can enter your body measurements and ask your question.)
