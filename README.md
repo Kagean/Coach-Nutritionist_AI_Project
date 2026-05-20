@@ -18,5 +18,20 @@ The system avoids the common LLM pitfalls of "stochastic hallucination" and unsa
 
 1. Clone the repository:
    ```bash
-   git clone <your-repo-url>
-   cd CnN
+   git clone https://github.com/Kagean/Coach-Nutritionist_AI_Project
+   cd Coach-Nutritionist_AI_Project
+   
+2. Install dependencies:
+
+   ```bash
+   pip install python-dotenv langgraph langchain-google-genai langchain-core
+
+3. Initialize the local database:
+
+   ```bash
+   python database_manager.py
+   Run the multi-agent system:
+
+4. Run the multi-agent system:
+   ```bash
+   python main.py

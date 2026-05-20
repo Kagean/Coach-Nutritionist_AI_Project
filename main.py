@@ -146,20 +146,6 @@ def planner_node(state: AgentState):
     except Exception as e:
         return {"errors": [f"Pydantic Doğrulama Hatası: {str(e)}"]}
 
-
-def verifier_node(state: AgentState):
-    """BİRLEŞME NOKTASI (Fan-in): İki ajan da işini bitirdiğinde burası tetiklenir.
-    Hocanın bahsettiği 'geçer not alma' ve son kontrol kontrolü burada yapılır."""
-
-    # Eğer planner_node aşamasında bir Pydantic hatası oluştuysa akışı durdurur
-    if state.get("errors"):
-        return {"errors": state["errors"]}
-
-    # Burada istersen ek bir mantıksal kontrol yapabilirsin.
-    # Planlayıcının çıkardığı diyet ile araştırmacının notları uyuşuyor mu diye bakılır.
-    return {}
-
-
 # ---- GRAF AKIŞINI KURMA (PARALEL MİMARİ) ----
 
 workflow = StateGraph(AgentState)
